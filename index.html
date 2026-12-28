@@ -717,7 +717,7 @@ function update(dt){
  T.scroll=(T.scroll+T.spd*KPX*dt)%36;
  /* spawn traffic */
  T.spawnT-=dt;
- if(T.spawnT<=0){T.spawnT=0.55+Math.random()*0.6;
+ if(T.spawnT<=0){T.spawnT=0.35+Math.random()*0.6;
   var onc=Math.random()<0.5;var l=onc?(Math.random()<0.5?0:1):(2+(Math.random()<0.5?0:1));
   var busy=T.traffic.some(function(c){return c.lane===l&&c.y<150;});
   if(!busy){var sp=onc?92+Math.random()*24:52+Math.random()*26;
