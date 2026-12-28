@@ -603,7 +603,7 @@ function renderShop(){var t=save.trucks[save.active];var m=truckById(t.id);var h
  document.getElementById('t-shop').innerHTML=h;
  document.querySelectorAll('[data-upg]').forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.upg;var lv=t.tune[k]||0;if(lv>=3)return;var cost=TUNE_PRICE[lv];if(save.money<cost){toast('Не хватает денег');return;}save.money-=cost;t.tune[k]=lv+1;saveAll();renderShop();renderMoney();toast('Улучшение поставлено: уровень '+(lv+1));});});}
 /* ---------- company ---------- */
-function maxDrivers(){return Math.min(6,1+level(save.xp));}
+function maxDrivers(){return Math.min(9,1+level(save.xp));}
 function driverPrice(){return 600000+save.drivers.length*500000;}
 function renderCompany(){var h='<div class="row" style="flex-direction:column;align-items:stretch"><h2 style="font-size:19px">Твоя компания</h2><p class="mut">Наёмные водители привозят деньги каждые 90 секунд, пока открыта игра. Штат растёт вместе с уровнем.</p></div>';
  if(!save.drivers.length)h+='<div class="row"><p class="mut">Штат пуст. Найми первого водителя — он начнёт привозить заказы пассивно.</p></div>';
