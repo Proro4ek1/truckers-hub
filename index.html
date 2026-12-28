@@ -297,8 +297,7 @@ var TRAILERS=[
  {id:'tr6',n:'Лесовоз Grunwald',price:2600000,mult:1.24,d:'Коник и прицеп под круглый лес до 40 тонн. Крепкое железо для дальних лесных маршрутов.'},
  {id:'tr7',n:'Автовоз ЛОТ-4',price:3400000,mult:1.32,d:'Двухуровневая платформа на 8–10 легковушек. Погрузка долгая, но за каждый бампер доплачивают.'},
  {id:'tr8',n:'Топливозаправщик НЕФАЗ',price:4200000,mult:1.40,d:'Секционная цистерна с донным клапаном. Топливо и химия: маршрут короткий, платёж солидный, ответственность огромная.'},
- {id:'tr9',n:'Низкорамный трал Faymonville',price:5600000,mult:1.52,spdPen:6,d:'Тяжеловоз для экскаваторов и станков: гидропанды, гладкая рама. Медленнее обычных — зато оплата совсем другая.'}
-];
+ {id:'tr9',n:'Низкорамный трал Faymonville',price:5600000,mult:1.52,spdPen:6,d:'Тяжеловоз для экскаваторов и станков: гидропанды, гладкая рама. Медленнее обычных — зато оплата совсем другая.'}];
 function trailerById(id){for(var i=0;i<TRAILERS.length;i++)if(TRAILERS[i].id===id)return TRAILERS[i];return TRAILERS[0];}
 function stats(tr){var m=truckById(tr.id);var trl=trailerById(save&&save.trailer?save.trailer.id:'tr0');return {spd:m.spd+tr.tune.turbo*8-(trl.spdPen||0),tank:m.tank+tr.tune.tank*40,cons:Math.max(12,m.cons-tr.tune.eco*1.5),dur:m.dur+tr.tune.bump,pay:(1+tr.tune.log*0.1)*trl.mult};}
 var WXS=[{id:'sun',n:'☀ Ясно',p:0.40,spdMul:1},{id:'night',n:'🌙 Ночь',p:0.30,spdMul:0.95},{id:'fog',n:'🌫 Туман',p:0.16,spdMul:0.90},{id:'ice',n:'❄ Гололёд',p:0.14,spdMul:0.92}];
