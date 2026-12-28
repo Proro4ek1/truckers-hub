@@ -1,0 +1,892 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Truckers Hub beta 0.3 — игра про дальнобойщиков</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+:root{--bg:#0b0e14;--panel:#151b26;--panel2:#1c2432;--line:#26303f;--tx:#e8ecf4;--mut:#93a1b5;--acc:#ff7a1a;--ok:#3ecf8e;--bad:#ff5c4d}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--tx);font:16px/1.5 "PT Sans",Arial,sans-serif}
+body{min-height:100vh}
+a{color:var(--acc)}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px}
+.hidden{display:none!important}
+header.top{display:flex;align-items:center;gap:14px;padding:14px 4vw;background:#0e131c;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.logo{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700;color:var(--tx);text-decoration:none;cursor:pointer}
+.logo b{color:var(--acc)}
+.logo svg{display:block}
+.spacer{flex:1}
+.chip{display:none;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);padding:5px 12px 5px 6px;border-radius:20px;color:var(--tx);font-size:14px}
+.chip.show{display:flex}
+.chip svg{width:26px;height:26px;flex:none;border-radius:50%}
+.btn{padding:9px 18px;font-weight:700;background:var(--acc);color:#1a0d00;transition:filter .15s}
+.btn:hover{filter:brightness(1.1)}
+.btn.ghost{background:var(--panel2);color:var(--tx);border:1px solid var(--line)}
+.btn.danger{background:#571f1a;color:#ffd7d2;border:1px solid #7c2f27}
+main{max-width:980px;margin:0 auto;padding:26px 4vw 60px}
+.hero{display:flex;gap:24px;align-items:center;background:linear-gradient(120deg,#1a130a,#12161f 60%);border:1px solid var(--line);border-radius:16px;padding:28px}
+.hero h1{font-size:26px;margin-bottom:8px}
+.hero p{color:var(--mut)}
+.hero svg{flex:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h3{margin-bottom:6px;font-size:17px;display:flex;gap:8px;align-items:center}
+.card p{color:var(--mut);font-size:14px}
+.card svg{flex:none}
+.sect{margin-top:34px}
+.sect h2{font-size:20px;margin-bottom:12px}
+.tblw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-weight:400;font-size:13px}
+tr.me td{background:#241a0e}
+footer{border-top:1px solid var(--line);padding:18px 4vw;color:var(--mut);font-size:13px;display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between}
+/* modal */
+.overlay{position:fixed;inset:0;background:rgba(4,6,10,.72);display:none;align-items:center;justify-content:center;z-index:70;padding:16px}
+.overlay.show{display:flex}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;width:100%;max-width:400px;max-height:90vh;overflow:auto}
+.modal h2{font-size:20px;margin-bottom:14px}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button{flex:1;padding:8px;background:var(--panel2);color:var(--mut);border-radius:8px}
+.tabs button.on{background:var(--acc);color:#1a0d00;font-weight:700}
+.fld{margin-bottom:12px}
+.fld label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+.fld input,.fld select{width:100%;padding:9px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--tx);font:inherit}
+.err{color:var(--bad);font-size:13px;min-height:18px;margin-bottom:8px}
+.avrow{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 12px}
+.avrow button{padding:2px;border-radius:50%;background:transparent;border:2px solid transparent}
+.avrow button.sel{border-color:var(--acc)}
+.avrow svg{display:block;border-radius:50%}
+/* game overlay */
+#game{position:fixed;inset:0;background:var(--bg);z-index:40;display:none;flex-direction:column;overflow:auto}
+body.playing #game{display:flex}
+#game .ghead{display:flex;align-items:center;gap:12px;padding:12px 4vw;background:#0e131c;border-bottom:1px solid var(--line);flex:none;position:sticky;top:0;z-index:5}
+.money{display:flex;align-items:center;gap:6px;font-weight:700;color:var(--ok)}
+.lvl{display:flex;align-items:center;gap:6px;color:#ffd23e;font-weight:700}
+.gnav{display:flex;gap:8px;padding:14px 4vw;flex-wrap:wrap}
+.gnav button{padding:9px 20px;background:var(--panel);color:var(--mut);border:1px solid var(--line);font-weight:700}
+.gnav button.on{background:var(--acc);color:#1a0d00}
+.gsec{display:none;max-width:980px;width:100%;margin:0 auto;padding:0 4vw 60px}
+.gsec.on{display:block}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);margin-bottom:10px;flex-wrap:wrap}
+.row b{font-size:16px}
+.mut{color:var(--mut);font-size:13px}
+.tag{font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:20px;padding:2px 10px}
+.tag.bad{color:var(--bad);border-color:#7c2f27}
+.tag.ok{color:var(--ok);border-color:#1f5c44}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.stat .card p{font-size:20px;color:var(--tx);font-weight:700}
+.bar{height:8px;background:#0d1118;border-radius:6px;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:var(--acc)}
+/* trip screen */
+#trip{position:fixed;inset:0;z-index:60;background:#10141d;display:none;flex-direction:column;align-items:center;padding:10px}
+#trip.show{display:flex}
+.hud{width:min(96vw,980px);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px;display:flex;gap:14px;align-items:center;flex-wrap:nowrap}
+.hud .btnrow{margin-left:auto;display:flex;gap:8px;flex:0 0 auto;white-space:nowrap}
+.spd{font-size:34px;font-weight:800;line-height:1;text-align:center;flex:0 0 auto}
+.spd small{display:block;font-size:11px;color:var(--mut);font-weight:400}
+.gaug{flex:1;min-width:104px}
+.gaug .lbl{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);gap:6px;min-width:0}
+.gaug .lbl span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gaug .bar{margin-top:3px;height:7px}
+.gaug .bar i{transition:width .2s}
+.dist{color:var(--ok);font-weight:700;font-size:15px;text-align:right;flex:0 1 auto;min-width:0}
+.dist small{display:block;color:var(--mut);font-weight:400;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prog{width:min(96vw,980px);margin:6px 0;height:14px;background:var(--panel2);border-radius:8px;overflow:hidden;position:relative}
+.prog i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#ff9a3c,#ff7a1a);width:0%}
+.prog span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 2px #000}
+.cvwrap{position:relative;width:min(96vw,980px);flex:1;min-height:220px;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ctrls{display:flex;gap:14px;padding:10px 0}
+.ctrls button{width:64px;height:52px;background:var(--panel2);border:1px solid var(--line);color:var(--tx);font-size:22px}
+.ctrls button:active{background:var(--acc);color:#1a0d00}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:#1e2a3a;border:1px solid var(--line);color:var(--tx);padding:10px 18px;border-radius:12px;opacity:0;transition:.25s;z-index:99;pointer-events:none;max-width:90vw}
+#toast.show{opacity:1;transform:translateX(-50%)}
+@media(max-width:640px){.hero{flex-direction:column;text-align:center}.hud{gap:8px;padding:8px 10px}.gaug{min-width:70px}.spd{font-size:26px}}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.adm{width:100%;border-collapse:collapse;font-size:14px}
+.adm th,.adm td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.admIn{width:130px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--tx);padding:6px 8px;font-size:14px}
+.admZero{margin-left:6px;background:none;border:1px solid var(--line);border-radius:8px;color:var(--tx);padding:7px 10px;cursor:pointer}
+</style></head><body>
+<header class="top">
+ <a class="logo" id="logoHome"><svg width="26" height="26" viewBox="0 0 26 26"><rect x="2" y="9" width="13" height="9" rx="2" fill="#ff7a1a"/><rect x="15" y="12" width="8" height="6" rx="1.5" fill="#e8ecf4"/><circle cx="7" cy="19" r="2.2" fill="#0b0e14" stroke="#e8ecf4"/><circle cx="19" cy="19" r="2.2" fill="#0b0e14" stroke="#e8ecf4"/></svg>Truckers&nbsp;<b>Hub</b> <span class="ver" style="font-size:11px;opacity:.5;margin-left:6px">beta version 0.1</span></a>
+ <div class="spacer"></div>
+ <button class="chip" id="chip" title="Профиль"><span id="chipAv"></span><span id="chipName"></span></button>
+ <button class="btn admBtn" style="display:none;padding:9px 14px" title="Админ-панель">Админка</button>
+ <button class="btn" id="playBtn">Играть</button>
+</header>
+<main id="landing">
+ <div class="hero">
+  <svg width="150" height="90" viewBox="0 0 150 90" aria-hidden="true"><rect x="10" y="28" width="62" height="38" rx="6" fill="#ff7a1a"/><rect x="72" y="36" width="56" height="30" rx="4" fill="#e8ecf4"/><rect x="20" y="34" width="18" height="12" rx="2" fill="#10151f"/><circle cx="26" cy="70" r="8" fill="#1c2432" stroke="#93a1b5" stroke-width="2"/><circle cx="50" cy="70" r="8" fill="#1c2432" stroke="#93a1b5" stroke-width="2"/><circle cx="100" cy="70" r="8" fill="#1c2432" stroke="#93a1b5" stroke-width="2"/><circle cx="120" cy="70" r="8" fill="#1c2432" stroke="#93a1b5" stroke-width="2"/></svg>
+  <div><h1>Дальнобойщики: своя транспортная империя</h1><p>Бери заказы, веди грузовик по трассе, обгоняй поток и подбирай бонусные кейсы с деньгами. Заработал — купил новый тягач, поднял репутацию и нанял водителей в свою компанию.</p></div>
+ </div>
+ <div class="cards">
+  <div class="card"><h3><svg width="20" height="20" viewBox="0 0 20 20"><path d="M2 15h16M4 15V9l4-3 4 3v6" fill="none" stroke="#ff7a1a" stroke-width="2"/></svg>Живые рейсы</h3><p>Каждый заказ — это поездка за рулём: полосы, трафик, бонусные кейсы и износ машины.</p></div>
+  <div class="card"><h3><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="8" width="12" height="7" rx="1.5" fill="none" stroke="#3ecf8e" stroke-width="2"/><path d="M14 10h3l1 3v2h-4z" fill="none" stroke="#3ecf8e" stroke-width="2"/><circle cx="6" cy="16" r="1.6" fill="#3ecf8e"/><circle cx="15" cy="16" r="1.6" fill="#3ecf8e"/></svg>Гараж и тюнинг</h3><p>Десять тягачей — от рабочего КАМАЗа до флагмана за 950 000 руб. Турбо, баки и экономайзеры.</p></div>
+  <div class="card"><h3><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="7" cy="6" r="2.4" fill="#4d9fff"/><circle cx="13" cy="6" r="2.4" fill="#4d9fff"/><path d="M3 16c0-3 2-4.5 4-4.5S11 13 11 16M9 16c0-3 2-4.5 4-4.5s4 1.5 4 4.5" fill="none" stroke="#4d9fff" stroke-width="2"/></svg>Своя компания</h3><p>Нанимай водителей — они привозят деньги, даже когда ты просто отдыхаешь.</p></div>
+  <div class="card"><h3><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 17V9M8 17V5M13 17v-6M18 17v-3" stroke="#ffd23e" stroke-width="2.4"/></svg>Доска лидеров</h3><p>Сравнивай кассу и рейсы с другими аккаунтами на этом устройстве.</p></div>
+ </div>
+ <div class="sect"><h2>Доска лидеров</h2><div class="tblw"><table id="lb"><thead><tr><th>Водитель</th><th>Касса</th><th>Уровень</th><th>Рейсы</th></tr></thead><tbody></tbody></table></div></div>
+</main>
+<footer><span>© Truckers Hub — фан-симулятор дальнобойщика</span><span>Игра работает прямо в браузере, аккаунты и прогресс живут в облаке — заходи с любого устройства</span></footer>
+<div class="overlay" id="accOv"><div class="modal" id="accModal"></div></div>
+<div class="overlay" id="admOv" style="z-index:80"><div class="modal" id="admModal" style="max-width:560px"></div></div>
+<div id="game" aria-hidden="true">
+ <div class="ghead">
+  <a class="logo" id="gLogo"><svg width="22" height="22" viewBox="0 0 26 26"><rect x="2" y="9" width="13" height="9" rx="2" fill="#ff7a1a"/><rect x="15" y="12" width="8" height="6" rx="1.5" fill="#e8ecf4"/><circle cx="7" cy="19" r="2.2" fill="#0b0e14" stroke="#e8ecf4"/><circle cx="19" cy="19" r="2.2" fill="#0b0e14" stroke="#e8ecf4"/></svg>Truckers&nbsp;<b>Hub</b></a>
+  <div class="spacer"></div>
+  <button class="chip show" id="gChip"><span id="gChipAv"></span><span id="gChipName"></span></button>
+  <button class="btn admBtn" style="display:none;padding:7px 12px;font-size:13px" title="Админ-панель">Админка</button>
+  <span class="money"><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="#3ecf8e" stroke-width="1.6"/><path d="M8 4.5v7M6 6h4M6 8.5h4" stroke="#3ecf8e" stroke-width="1.4" fill="none"/></svg><span id="gMoney">0</span></span>
+  <span class="lvl"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 1l1.8 3.7L13 5.3l-3 2.9.7 4.2L7 10.4 3.3 12.4 4 8.2 1 5.3l4.2-.6z" fill="#ffd23e"/></svg>Ур. <span id="gLvl">1</span></span>
+  <button class="btn ghost" id="gBack" title="На сайт">←</button>
+ </div>
+ <nav class="gnav" id="gNav">
+  <button data-t="trips" class="on">Рейсы</button><button data-t="garage">Гараж</button><button data-t="shop">Магазин</button><button data-t="company">Компания</button><button data-t="profile">Профиль</button>
+ </nav>
+ <section class="gsec on" id="t-trips"></section>
+ <section class="gsec" id="t-garage"></section>
+ <section class="gsec" id="t-shop"></section>
+ <section class="gsec" id="t-company"></section>
+ <section class="gsec" id="t-profile"></section>
+</div>
+<div id="trip" aria-hidden="true">
+ <div class="hud">
+  <div class="spd"><span id="hSpd">0</span><small>км/ч</small></div>
+  <div class="gaug"><div class="lbl"><span>Топливо</span><span id="hFuelT">— / — л</span></div><div class="bar"><i id="hFuel" style="background:#ffb43c"></i></div></div>
+  <div class="gaug"><div class="lbl"><span>Состояние</span><span id="hCondT">100%</span></div><div class="bar"><i id="hCond" style="background:#3ecf8e"></i></div></div>
+  <div class="gaug"><div class="lbl"><span id="hCargoL">Ценность груза</span><span id="hCargoT">100%</span></div><div class="bar"><i id="hCargo" style="background:#4d9fff"></i></div></div>
+  <div class="gaug"><div class="lbl"><span>Бонусы</span><span id="hBonT">0 руб.</span></div><div class="bar"><i id="hBon" style="background:#3ecf8e;width:0%"></i></div></div>
+  <div class="dist"><span id="hPay">—</span><small id="hRem">Осталось — км</small></div>
+  <span class="btnrow"><button class="btn ghost" id="hPause">Пауза</button><button class="btn ghost" id="hAbort" style="color:var(--bad);border-color:var(--bad)">Завершить</button></span>
+ </div>
+ <div class="prog"><i id="hProg"></i><span id="hProgT"></span></div>
+ <div class="cvwrap"><canvas id="cv"></canvas></div>
+ <div class="ctrls"><button id="cL" title="Влево">◀</button><button id="cR" title="Вправо">▶</button></div>
+</div>
+<div class="overlay" id="endOv"><div class="modal" id="endModal"></div></div>
+<div id="toast"></div>
+<script>
+
+"use strict";
+window.addEventListener('error',function(e){
+ try{
+  var t=document.getElementById('toast');
+  if(t){t.textContent='Ошибка: '+e.message;t.style.background='#5c1a12';t.style.opacity='1';t.style.transform='translate(-50%,0)';
+   setTimeout(function(){t.style.opacity='0';t.style.transform='translate(-50%,8px)';},8000);}
+ }catch(_){}
+});
+var AV_COLS=['#f4547c','#ff7a1a','#3ecf8e','#4d9fff','#b06cff','#ffd23e','#ff5c4d','#2fd4c9'];
+function avSvg(i,sz){var c=AV_COLS[i%8];return '<svg viewBox="0 0 40 40" width="'+sz+'" height="'+sz+'" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="'+c+'"/><rect x="10" y="17" width="13" height="8" rx="2" fill="#fff" opacity=".95"/><rect x="23" y="19" width="8" height="6" rx="1.5" fill="#fff" opacity=".95"/><circle cx="14" cy="26" r="2.2" fill="'+c+'"/><circle cx="27" cy="26" r="2.2" fill="'+c+'"/></svg>';}
+var CITIES=['Воронеж','Мичуринск','Москва','Санкт-Петербург','Тула','Липецк','Рязань','Тамбов','Курск','Саратов','Волгоград','Брянск','Елец','Смоленск'];
+var CARGOS=[{n:'Электроника',frag:'хрупкий груз',mult:1.5},{n:'Мебель',frag:'обычный груз',mult:1},{n:'Продукты питания',frag:'скоропорт',mult:1.2},{n:'Стройматериалы',frag:'обычный груз',mult:1},{n:'Бытовая химия',frag:'опасный груз',mult:1.7},{n:'Автозапчасти',frag:'обычный груз',mult:1.1}];
+var TRUCKS=[
+ {id:'k1',n:'КАМАЗ-54901',price:0,spd:90,tank:120,cons:28,dur:6,col:'#d3542e',d:'eu',L:{cw:30,roof:'spoiler',grille:'bars',head:'ang',mir:'stick',exh:'none',stripe:'#d3542e',lv:'stripe'}},
+ {id:'k2',n:'МАЗ-5440 М9',price:5200000,spd:100,tank:170,cons:31,dur:8,col:'#2e6bd3',d:'eu',L:{cw:34,roof:'flat',grille:'bars',head:'round',mir:'stick',exh:'none',stripe:'#2e6bd3',lv:'stripe',mark:1}},
+ {id:'k5',n:'MAN TGX 18.5',price:5900000,spd:104,tank:190,cons:32,dur:9,col:'#e8e8ea',d:'eu',L:{cw:34,roof:'spoiler',grille:'bars',head:'ang',mir:'stick',exh:'none',stripe:'#1f3a5f',lv:'double',bull:1}},
+ {id:'k6',n:'Renault T High 520',price:6300000,spd:107,tank:210,cons:33,dur:9,col:'#b8c0cb',d:'eu',L:{cw:32,roof:'high',grille:'mesh',head:'strip',mir:'cam',exh:'none',stripe:'#c22f2f',lv:'top'}},
+ {id:'k7',n:'Iveco S-Way R460',price:6700000,spd:109,tank:220,cons:33,dur:10,col:'#2f8fc9',d:'eu',L:{cw:32,roof:'high',grille:'mesh',head:'strip',mir:'cam',exh:'none',stripe:'#2f8fc9',lv:'stripe'}},
+ {id:'k8',n:'DAF XF 480',price:7100000,spd:112,tank:240,cons:34,dur:10,col:'#2f9e8f',d:'eu',L:{cw:34,roof:'sleeper',grille:'bars',head:'ang',mir:'stick',exh:'none',stripe:'#2f9e8f',lv:'double'}},
+ {id:'k9',n:'Scania R450',price:7500000,spd:115,tank:260,cons:35,dur:11,col:'#d32f2f',d:'eu',L:{cw:35,roof:'spoiler',grille:'bars',head:'ang',mir:'stick',exh:'side',stripe:'#d32f2f',lv:'stripe',vis:1}},
+ {id:'k10',n:'Mercedes-Benz Actros 1858',price:7900000,spd:118,tank:270,cons:36,dur:12,col:'#c3c9d2',d:'eu',L:{cw:36,roof:'high',grille:'pins',head:'strip',mir:'cam',exh:'none',stripe:'#8a94a2',lv:'top',star:1}},
+ {id:'k11',n:'Volvo FH16 750',price:8300000,spd:120,tank:280,cons:37,dur:12,col:'#3565a8',d:'eu',L:{cw:35,roof:'sleeper',grille:'mesh',head:'strip',mir:'stick',exh:'none',stripe:'#3565a8',lv:'stripe',vis:1}},
+ {id:'k4',n:'Kenworth W900',price:8700000,spd:124,tank:300,cons:39,dur:14,col:'#8a2f1e',d:'us',L:{cw:34,roof:'flat',grille:'chrome',head:'round',mir:'stick',exh:'stack',stripe:'#8a2f1e',lv:'stripe'}}];
+var GMAX=10;
+var TUNE=[
+ {k:'turbo',n:'Турбо-двигатель',d:'+8 км/ч к максимальной скорости',ic:'⚡'},
+ {k:'tank',n:'Дополнительный бак',d:'+40 л топлива',ic:'⛽'},
+ {k:'eco',n:'Экономайзер',d:'−1,5 л расход на 100 км',ic:'🛠'},
+ {k:'bump',n:'Усиленный бампер',d:'−25% урона от столкновений',ic:'🛡'},
+ {k:'log',n:'Логистический тариф',d:'+10% к оплате заказов',ic:'📈'}];
+var TUNE_PRICE=[600000,1400000,3000000];
+function fmt(n){return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'\u00a0');}
+function cityDist(a,b){var ia=CITIES.indexOf(a),ib=CITIES.indexOf(b);if(ia<0)ia=0;if(ib<0)ib=0;return Math.abs(ia-ib)*170+140;}
+function truckById(id){for(var i=0;i<TRUCKS.length;i++)if(TRUCKS[i].id===id)return TRUCKS[i];return TRUCKS[0];}
+function stats(tr){var m=truckById(tr.id);return {spd:m.spd+tr.tune.turbo*8,tank:m.tank+tr.tune.tank*40,cons:Math.max(12,m.cons-tr.tune.eco*1.5),dur:m.dur+tr.tune.bump,pay:1+tr.tune.log*0.1};}
+function level(xp){return 1+Math.floor(xp/400);}
+function xpNext(xp){return (1+Math.floor(xp/400))*400;}
+/* ---------- storage ---------- */
+var ACCS='th_accs_v21', SES='th_session_v21', SKEY='th_save_', OLDS=['truckers_sim_v1','truckers_save_v1'], PROFO=['truckers_profile_v1','truckers_profile'];
+function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
+function lsSet(k,v){localStorage.setItem(k,JSON.stringify(v));}
+var accs=lsGet(ACCS,{});
+var login=lsGet(SES,null);
+if(login&&!(login in accs)){login=null;localStorage.removeItem(SES);}
+var save=null;
+function loadSave(){if(!login){save=null;return;}save=lsGet(SKEY+login,null);if(!save||!save.trucks){save=null;return;}save=normalizeSave(save);}
+var pushT=null;
+function saveAll(){if(login&&save)lsSet(SKEY+login,save);if(cloudUid&&save){clearTimeout(pushT);pushT=setTimeout(pushSave,2000);}}
+function flushSave(){if(cloudUid&&save){clearTimeout(pushT);pushSave();}}
+window.addEventListener('beforeunload',flushSave);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')flushSave();});
+function defSave(city){return {money:5000,xp:0,trips:0,km:0,home:city||'Воронеж',trucks:[{id:'k1',fuel:120,cond:100,tune:{turbo:0,tank:0,eco:0,bump:0,log:0}}],active:0,drivers:[],orders:null};}
+function hash(s){var h=0x811c9dc5,i;for(i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}return h.toString(16)+s.length.toString(16);}
+/* ---------- cloud (Firebase) ---------- */
+var FB_CONFIG={
+ apiKey:"AIzaSyBwpoL5dlHijN5eSxTjdZXhvRhEKuqV9as",
+ authDomain:"truckerhub-1c8b1.firebaseapp.com",
+ databaseURL:"https://truckerhub-1c8b1-default-rtdb.europe-west1.firebasedatabase.app",
+ projectId:"truckerhub-1c8b1",
+ storageBucket:"truckerhub-1c8b1.firebasestorage.app",
+ appId:"1:828992256424:web:8f2367ad56f05101ad459d",
+ measurementId:"G-351491RM1X"};
+var CLOUD_ON=false,CLOUD_ERR='';
+var ADMINS=['andrey_k'];/* логины админов через запятую */
+function isAdmin(){return !!login&&ADMINS.indexOf(String(login).toLowerCase())>=0;}
+function normalizeSave(sv){if(!sv||typeof sv!=='object'||!Array.isArray(sv.trucks)||!sv.trucks.length)sv=defSave(sv&&sv.home);if(!Array.isArray(sv.drivers))sv.drivers=[];if(!sv.orders||!sv.orders.length)sv.orders=null;if(typeof sv.money!=='number'||!isFinite(sv.money))sv.money=5000;if(typeof sv.xp!=='number')sv.xp=0;if(typeof sv.trips!=='number')sv.trips=0;if(typeof sv.km!=='number')sv.km=0;if(!sv.home)sv.home='Воронеж';return sv;}
+var cloudUid=null,cloudUsers=null;
+var fbAuth=null,fbDb=null;
+try{
+ if(typeof firebase!=='undefined'&&FB_CONFIG.apiKey.indexOf('ВСТАВЬ')<0){
+  firebase.initializeApp(FB_CONFIG);
+  fbAuth=firebase.auth();fbDb=firebase.database();
+  CLOUD_ON=true;
+ }
+}catch(e){CLOUD_ON=false;CLOUD_ERR=String(e&&e.message||e);}
+function cloudReady(){return CLOUD_ON&&fbAuth&&fbDb;}
+function fbEmail(lg){return lg+'@truckershub.local';}
+function cloudMsg(e){
+ var c=(e&&e.code)||'';var m=(e&&e.message)||String(e);
+ if(c==='auth/user-not-found'||c==='auth/invalid-credential')return 'Такого логина нет. Зарегистрируйся.';
+ if(c==='auth/wrong-password')return 'Неверный пароль.';
+ if(c==='auth/email-already-in-use')return 'Такой логин уже занят.';
+ if(c==='auth/weak-password')return 'Пароль от 6 символов.';
+ if(c==='auth/too-many-requests')return 'Слишком много попыток — попробуй позже.';
+ if(m.indexOf('network')>=0)return 'Нет связи с сервером. Проверь интернет.';
+ return m;}
+function applyCloud(lg,uid,v,open){
+ cloudUid=uid;login=lg;lsSet(SES,login);
+ accs[lg]={nick:v.nick||lg,av:v.av||0,city:v.city||'Воронеж',created:v.created||Date.now()};lsSet(ACCS,accs);
+ save=(v.save&&v.save.trucks)?v.save:null;
+ if(!save){var old=lsGet(SKEY+lg,null);if(old&&old.trucks)save=old;}
+ if(!save)save=defSave(v.city||'Воронеж');save=normalizeSave(save);
+ lsSet(SKEY+login,save);
+ if(open){closeAcc();afterAuth();}
+ else{refreshChip();renderLB();if(document.body.classList.contains('playing'))renderGameChip();}
+ if(cloudUid&&fbDb)fbDb.ref('users/'+cloudUid+'/save').set(save).catch(function(){});
+}
+function pushSave(){if(!(cloudUid&&fbDb&&save))return;fbDb.ref('users/'+cloudUid+'/save').set(save).catch(function(){});}
+function pushProfile(){if(!(cloudUid&&fbDb))return;var a=accs[login]||{};fbDb.ref('users/'+cloudUid).update({nick:a.nick,av:a.av,city:a.city}).catch(function(){});}
+function subscribeLB(){
+ if(!cloudReady())return;
+ fbDb.ref('users').on('value',function(snap){cloudUsers=snap.val()||{};renderLB();},function(e){cloudUsers=null;});}
+function restoreCloud(user){
+ fbDb.ref('users/'+user.uid).once('value').then(function(snap){
+  var v=snap.val();
+  if(!v){var lg=(user.email||'').split('@')[0];var local=accs[lg]||{};
+   v={login:lg,nick:local.nick||lg,av:local.av||0,city:local.city||'Воронеж',created:Date.now(),save:lsGet(SKEY+lg,null)||defSave(local.city)};
+   return fbDb.ref('users/'+user.uid).set(v).then(function(){applyCloud(lg,user.uid,v,false);});}
+  applyCloud(v.login||(user.email||'').split('@')[0],user.uid,v,false);
+ }).catch(function(e){toast('Облако: '+(e&&e.message||e));});}
+/* ---------- toast ---------- */
+var toastT=null;
+function toast(msg){var t=document.getElementById('toast');t.innerHTML=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove('show');},2600);}
+/* ---------- landing / chip / leaders ---------- */
+function refreshChip(){var ch=document.getElementById('chip');var a=login?accs[login]:null;if(a){document.getElementById('chipAv').innerHTML=avSvg(a.av,26);document.getElementById('chipName').textContent=a.nick;ch.classList.add('show');}else{ch.classList.remove('show');}admBtns();}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function renderLB(){var tb=document.querySelector('#lb tbody');var rows=[];
+ if(cloudReady()&&cloudUsers){
+  Object.keys(cloudUsers).forEach(function(uid){var u=cloudUsers[uid];if(!u)return;var sv=u.save;if(!sv||!sv.trucks)return;
+   rows.push({lg:u.login||uid,nick:u.nick||u.login||'Водитель',av:u.av||0,m:sv.money||0,lvl:level(sv.xp||0),tr:sv.trips||0});});
+ }else{
+  var ids=Object.keys(accs);ids.forEach(function(lg){var sv=lsGet(SKEY+lg,null);if(!sv)return;rows.push({lg:lg,nick:accs[lg].nick,av:accs[lg].av,m:sv.money||0,lvl:level(sv.xp||0),tr:sv.trips||0});});
+ }
+ rows.sort(function(a,b){return b.m-a.m;});var h='';
+ rows.forEach(function(r){h+='<tr class="'+(r.lg===login?'me':'')+'"><td>'+avSvg(r.av,22)+' '+esc(r.nick)+'</td><td>'+fmt(r.m)+' руб.</td><td>'+r.lvl+'</td><td>'+r.tr+'</td></tr>';});
+ if(!rows.length)h='<tr><td colspan="4" style="color:var(--mut)">Пока никто не начал рейсы. Зарегистрируйся и стань первым.</td></tr>';
+ tb.innerHTML=h;}
+function renderGameChip(){var a=accs[login];document.getElementById('gChipAv').innerHTML=avSvg(a.av,26);document.getElementById('gChipName').textContent=a.nick;}
+/* ---------- accounts modal ---------- */
+var accOv=document.getElementById('accOv'),accM=document.getElementById('accModal');
+var accTab='login';
+function openAcc(t){accTab=t||'login';renderAcc();accOv.classList.add('show');}
+function closeAcc(){accOv.classList.remove('show');}
+accOv.addEventListener('click',function(e){if(e.target===accOv&&accTab!=='register')closeAcc();});
+/* ---------- admin panel ---------- */
+var admOv=document.getElementById('admOv'),admM=document.getElementById('admModal');
+function admBtns(){var bs=document.querySelectorAll('.admBtn');for(var i=0;i<bs.length;i++){bs[i].style.display=isAdmin()?'':'none';}}
+function closeAdm(){admOv.classList.remove('show');}
+function openAdm(){
+ if(!isAdmin()){toast('Панель только для админа.');return;}
+ admOv.classList.add('show');
+ if(!cloudReady()){admM.innerHTML='<h2>Админ-панель</h2><p class="mut">Облако не подключено — править некого.</p><button class="btn" id="admClose" style="width:100%">Закрыть</button>';document.getElementById('admClose').addEventListener('click',closeAdm);return;}
+ admM.innerHTML='<h2>Админ-панель</h2><p class="mut" style="font-size:13px;margin-bottom:10px">Загружаю игроков…</p>';
+ fbDb.ref('users').once('value').then(function(snap){renderAdm(snap.val()||{});}).catch(function(e){admM.innerHTML='<h2>Админ-панель</h2><p class="err">Нет связи с базой: '+(e&&e.message||e)+'</p><button class="btn" id="admClose" style="width:100%">Закрыть</button>';document.getElementById('admClose').addEventListener('click',closeAdm);});
+}
+function renderAdm(users){
+ var rows=[];Object.keys(users).forEach(function(uid){var u=users[uid];if(!u)return;var sv=u.save||{};rows.push({uid:uid,login:u.login||uid,nick:u.nick||u.login||'Водитель',m:sv.money||0,tr:sv.trips||0,lvl:level(sv.xp||0)});});
+ rows.sort(function(a,b){return b.m-a.m;});
+ var h='<h2>Админ-панель</h2><p class="mut" style="font-size:13px;margin-bottom:10px">Меняй кассу игрокам. Лучше править, когда игрок не в игре — иначе его автосохранение перезапишет число.</p><div class="tblw"><table class="adm"><thead><tr><th>Водитель</th><th>Касса, руб.</th><th>Новая касса</th><th></th></tr></thead><tbody>';
+ rows.forEach(function(r,i){
+  h+='<tr><td>'+esc(r.nick)+'<br><span class="mut" style="font-size:11px">'+esc(r.login)+' · ур. '+r.lvl+' · рейсы '+r.tr+'</span></td><td>'+fmt(r.m)+'</td><td><input class="admIn" id="admM'+i+'" inputmode="numeric" value="'+r.m+'"></td><td><button class="btn admGo" data-i="'+i+'" data-uid="'+esc(r.uid)+'">Записать</button><button class="admZero" data-i="'+i+'" data-uid="'+esc(r.uid)+'">Обнулить</button></td></tr>';
+ });
+ if(!rows.length)h+='<tr><td colspan="4" class="mut">В базе пока нет игроков.</td></tr>';
+ h+='</tbody></table></div><button class="btn" id="admClose" style="width:100%;margin-top:14px">Закрыть</button>';
+ admM.innerHTML=h;
+ admM.querySelectorAll('.admGo').forEach(function(b){b.addEventListener('click',function(){
+  var i=+b.getAttribute('data-i'),uid=b.getAttribute('data-uid');
+  var v=parseInt(document.getElementById('admM'+i).value.replace(/\s+/g,''),10);
+  if(!isFinite(v)||v<0){toast('Введи число от 0 и выше.');return;}
+  fbDb.ref('users/'+uid+'/save/money').set(v).then(function(){toast('Записал кассу: '+fmt(v)+' руб.');}).catch(function(e){toast('Не вышло: '+(e&&e.message||e));});
+ });});
+ admM.querySelectorAll('.admZero').forEach(function(b){b.addEventListener('click',function(){
+  var uid=b.getAttribute('data-uid');
+  fbDb.ref('users/'+uid+'/save/money').set(0).then(function(){toast('Кассу обнулил.');openAdm();}).catch(function(e){toast('Не вышло: '+(e&&e.message||e));});
+ });});
+ var cl=document.getElementById('admClose');if(cl)cl.addEventListener('click',closeAdm);
+}
+admOv.addEventListener('click',function(e){if(e.target===admOv)closeAdm();});
+document.querySelectorAll('.admBtn').forEach(function(b){b.addEventListener('click',openAdm);});
+
+function renderAcc(){var cloudNote=cloudReady()?'':'<p class="mut" style="font-size:13px;margin-bottom:10px">Облачные аккаунты не настроены: пока всё хранится только на этом устройстве. Как включить — см. инструкцию к файлу.</p>';var h='';var tabs='<div class="tabs"><button data-at="login" class="'+(accTab==='login'?'on':'')+'">Вход</button><button data-at="register" class="'+(accTab==='register'?'on':'')+'">Регистрация</button></div>';
+ if(accTab==='login'){h=tabs+cloudNote+'<h2>Вход в аккаунт</h2><div class="fld"><label>Логин</label><input id="aLogin" autocomplete="username"></div><div class="fld"><label>Пароль</label><input id="aPass" type="password" autocomplete="current-password"></div><div class="err" id="aErr"></div><button class="btn" style="width:100%" id="aDo">Войти</button><p class="mut" style="margin-top:12px;text-align:center">Нет аккаунта? <a id="aToReg" href="#">Зарегистрируйся</a></p>';}
+ else if(accTab==='register'){var opts='';CITIES.forEach(function(c,i){opts+='<option'+(i===0?' selected':'')+'>'+c+'</option>';});var avs='';for(var i=0;i<8;i++)avs+='<button data-av="'+i+'" class="'+(i===0?'sel':'')+'" title="Аватар '+(i+1)+'">'+avSvg(i,34)+'</button>';
+  h=tabs+cloudNote+'<h2>Регистрация</h2><div class="fld"><label>Логин (латиница, цифры и _, 3-20 символов)</label><input id="aLogin" autocomplete="username"></div><div class="fld"><label>Пароль (минимум 4 символа)</label><input id="aPass" type="password" autocomplete="new-password"></div><div class="fld"><label>Повтор пароля</label><input id="aPass2" type="password" autocomplete="new-password"></div><div class="fld"><label>Позывной (ник)</label><input id="aNick" maxlength="20"></div><div class="fld"><label>Домашний город</label><select id="aCity">'+opts+'</select></div><label style="font-size:13px;color:var(--mut)">Аватар</label><div class="avrow" id="aAvs">'+avs+'</div><div class="err" id="aErr"></div><button class="btn" style="width:100%" id="aDo">Создать аккаунт</button>';}
+ else if(accTab==='profile'){var a=accs[login];var avb='';for(var j=0;j<8;j++)avb+='<button data-av="'+j+'" class="'+(j===a.av?'sel':'')+'">'+avSvg(j,34)+'</button>';
+  h='<h2>Профиль</h2><p class="mut" style="margin-bottom:12px">Логин: <b style="color:var(--tx)">'+login+'</b></p><div class="fld"><label>Позывной</label><input id="aNick" maxlength="20" value="'+a.nick.replace(/"/g,'&quot;')+'"></div><label style="font-size:13px;color:var(--mut)">Аватар</label><div class="avrow" id="aAvs">'+avb+'</div><div class="fld"><label>Домашний город</label><select id="aCity">'+CITIES.map(function(c){return '<option'+(c===a.city?' selected':'')+'>'+c+'</option>';}).join('')+'</select></div><div class="fld"><label>Старый пароль (для смены)</label><input id="aOld" type="password"></div><div class="fld"><label>Новый пароль (необязательно)</label><input id="aPass" type="password"></div><div class="err" id="aErr"></div><button class="btn" style="width:100%;margin-bottom:10px" id="aDo">Сохранить</button><button class="btn danger" style="width:100%" id="aOut">Выйти из аккаунта</button>';}
+ accM.innerHTML=h;
+ if(accTab==='register'||accTab==='profile'){newAv=accTab==='register'?0:accs[login].av;accM.querySelectorAll('#aAvs button').forEach(function(b){b.addEventListener('click',function(){newAv=+b.dataset.av;accM.querySelectorAll('#aAvs button').forEach(function(x){x.classList.remove('sel');});b.classList.add('sel');});});}
+ var doBtn=accM.querySelector('#aDo');if(doBtn)doBtn.addEventListener('click',accAction);
+ var out=accM.querySelector('#aOut');if(out)out.addEventListener('click',logout);
+ var tr=accM.querySelector('#aToReg');if(tr)tr.addEventListener('click',function(e){e.preventDefault();accTab='register';renderAcc();});
+ accM.querySelectorAll('.tabs button').forEach(function(b){b.addEventListener('click',function(){accTab=b.dataset.at;renderAcc();});});
+}
+var newAv=0;
+async function accAction(){var err=document.getElementById('aErr');err.style.color='';err.textContent='';
+ var lgEl=document.getElementById('aLogin');
+ if(accTab==='login'){var lg=lgEl.value.trim().toLowerCase(),pw=document.getElementById('aPass').value;if(!lg||!pw){err.textContent='Заполни логин и пароль.';return;}
+  if(cloudReady()){
+   try{var cred=await fbAuth.signInWithEmailAndPassword(fbEmail(lg),pw);
+    var snap=await fbDb.ref('users/'+cred.user.uid).once('value');
+    var v=snap.val();
+    if(!v){var local=accs[lg]||{};v={login:lg,nick:local.nick||lg,av:local.av||0,city:local.city||'Воронеж',created:Date.now(),save:lsGet(SKEY+lg,null)||defSave(local.city)};await fbDb.ref('users/'+cred.user.uid).set(v);}
+    applyCloud(lg,cred.user.uid,v,true);return;
+   }catch(e){err.textContent=cloudMsg(e);return;}
+  }
+  if(!(lg in accs)){err.textContent='Такого логина нет. Зарегистрируйся.';return;}
+  if(accs[lg].hash!==hash(pw)){err.textContent='Неверный пароль.';return;}
+  login=lg;lsSet(SES,login);loadSave();closeAcc();afterAuth();}
+ else if(accTab==='register'){var lg2=lgEl.value.trim().toLowerCase(),p1=document.getElementById('aPass').value,p2=document.getElementById('aPass2').value,nick=document.getElementById('aNick').value.trim(),city=document.getElementById('aCity').value;
+  if(!/^[a-z0-9_]{3,20}$/.test(lg2)){err.textContent='Логин: латиница, цифры и _, от 3 до 20 символов.';return;}
+  if(!cloudReady()&&(lg2 in accs)){err.textContent='Такой логин уже занят.';return;}
+  var minP=cloudReady()?6:4;
+  if(p1.length<minP){err.textContent='Пароль от '+minP+' символов.';return;}
+  if(p1!==p2){err.textContent='Пароли не совпадают.';return;}
+  if(!nick){nick=lg2;}
+  if(cloudReady()){
+   try{var cred2=await fbAuth.createUserWithEmailAndPassword(fbEmail(lg2),p1);
+    var oldS=lsGet(SKEY+lg2,null);var s0=oldS&&oldS.trucks?oldS:defSave(city);
+    var prof={login:lg2,nick:nick,av:newAv,city:city,created:Date.now(),save:s0};
+    await fbDb.ref('users/'+cred2.user.uid).set(prof);
+    applyCloud(lg2,cred2.user.uid,prof,true);return;
+   }catch(e2){err.textContent=cloudMsg(e2);return;}
+  }
+  var first=Object.keys(accs).length===0;
+  accs[lg2]={nick:nick,av:newAv,city:city,hash:hash(p1),created:Date.now()};lsSet(ACCS,accs);
+  var s=defSave(city);var migrated=false;
+  if(first){for(var oi=0;oi<OLDS.length&&!migrated;oi++){var old=lsGet(OLDS[oi],null);if(old&&old.trucks){s.money=old.money;s.xp=old.xp||0;s.trips=old.trips||0;s.km=old.km||0;s.trucks=old.trucks;s.active=old.active||0;migrated=true;}}
+   for(var pi=0;pi<PROFO.length&&!migrated;pi++){var pf=lsGet(PROFO[pi],null);if(pf&&pf.nick){accs[lg2].nick=pf.nick;accs[lg2].av=pf.av||0;migrated=true;lsSet(ACCS,accs);}}
+   if(migrated){OLDS.forEach(function(k){localStorage.removeItem(k);});PROFO.forEach(function(k){localStorage.removeItem(k);});}}
+  lsSet(SKEY+lg2,s);login=lg2;lsSet(SES,login);loadSave();closeAcc();afterAuth();
+  if(migrated)toast('Старый прогресс перенесён в аккаунт <b>'+accs[login].nick+'</b>');}
+ else if(accTab==='profile'){var a=accs[login];a.nick=document.getElementById('aNick').value.trim()||a.nick;a.av=newAv;a.city=document.getElementById('aCity').value;if(save){save.home=a.city;if(!T)genOrders();}
+  var op=document.getElementById('aOld').value,np=document.getElementById('aPass').value;
+  if(np){
+   if(cloudReady()){
+    if(!op){err.textContent='Введи старый пароль, чтобы сменить его.';return;}
+    try{await fbAuth.currentUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(fbEmail(login),op));await fbAuth.currentUser.updatePassword(np);}
+    catch(e3){err.textContent=cloudMsg(e3);return;}
+    err.style.color='var(--ok)';err.textContent='Пароль изменён.';
+   }else{
+    if(op&&a.hash===hash(op)){if(np.length<4){err.textContent='Новый пароль от 4 символов.';return;}a.hash=hash(np);err.style.color='var(--ok)';err.textContent='Пароль изменён.';}
+    else{err.style.color='';err.textContent='Старый пароль неверен — пароль не менял.';}
+   }
+  }
+  lsSet(ACCS,accs);saveAll();loadSave();refreshChip();renderGameChip();
+  if(cloudReady())pushProfile();
+  renderAcc();toast('Профиль сохранён');}
+}
+function logout(){if(cloudReady())fbAuth.signOut().catch(function(){});cloudUid=null;login=null;localStorage.removeItem(SES);save=null;refreshChip();closeAcc();closeGame();renderLB();}
+function afterAuth(){refreshChip();loadSave();renderLB();openGame();}
+/* ---------- game open/close ---------- */
+var companyTimer=null;
+function openGame(){if(!login){openAcc('login');return;}
+ document.body.classList.add('playing');document.getElementById('game').setAttribute('aria-hidden','false');
+ if(location.hash!=='#game'){try{history.pushState({g:1},'', '#game');}catch(e){location.hash='#game';}}
+ renderGameChip();loadSave();if(!save){save=defSave(accs[login].city);saveAll();}if(!save.orders)genOrders();
+ renderTabs();switchTab('trips');
+ clearInterval(companyTimer);companyTimer=setInterval(companyTick,90000);}
+function closeGame(){document.body.classList.remove('playing');document.getElementById('game').setAttribute('aria-hidden','true');saveAll();renderLB();clearInterval(companyTimer);}
+window.addEventListener('popstate',function(){if(location.hash!=='#game'&&document.body.classList.contains('playing'))closeGame();});
+document.getElementById('playBtn').addEventListener('click',function(){login?openGame():openAcc('login');});
+document.getElementById('chip').addEventListener('click',function(){openAcc('profile');});
+document.getElementById('gChip').addEventListener('click',function(){openAcc('profile');});
+document.getElementById('gBack').addEventListener('click',function(){if(T&&!T.over){if(T.paused)resumeTrip();pauseTrip();}if(history.state&&history.state.g){history.back();}else{closeGame();}});
+document.getElementById('gLogo').addEventListener('click',function(){if(document.body.classList.contains('playing'))closeGame();});
+document.getElementById('logoHome').addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'});});
+document.addEventListener('keydown',function(e){if(!document.body.classList.contains('playing'))return;if(e.key==='Escape'){if(T&&!T.over){T.paused?resumeTrip():pauseTrip();}else{closeGame();}}if(T&&!T.over&&!T.paused){if(e.key==='ArrowLeft')steer(-1);if(e.key==='ArrowRight')steer(1);}});
+/* tabs */
+function switchTab(t){document.querySelectorAll('#gNav button').forEach(function(b){b.classList.toggle('on',b.dataset.t===t);});document.querySelectorAll('.gsec').forEach(function(s){s.classList.toggle('on',s.id==='t-'+t);});renderTab(t);}
+document.getElementById('gNav').addEventListener('click',function(e){var b=e.target.closest('button');if(b)switchTab(b.dataset.t);});
+function renderTab(t){if(t==='trips')renderTrips();else if(t==='garage')renderGarage();else if(t==='shop')renderShop();else if(t==='company')renderCompany();else if(t==='profile')renderProfile();}
+
+
+/* ---------- orders & trips tabs ---------- */
+function genOrders(){var home=save.home;var lv=level(save.xp);var orders=[];for(var i=0;i<4;i++){var maxDiff=Math.min(CITIES.length-1,1+Math.floor(lv/2));var cand=CITIES.filter(function(c){return c!==home&&Math.abs(CITIES.indexOf(c)-CITIES.indexOf(home))<=maxDiff;});if(cand.length<3){maxDiff++;cand=CITIES.filter(function(c){return c!==home&&Math.abs(CITIES.indexOf(c)-CITIES.indexOf(home))<=maxDiff;});}var to=cand[Math.floor(Math.random()*cand.length)];var cg=CARGOS[Math.floor(Math.random()*CARGOS.length)];var km=cityDist(home,to)+Math.floor(Math.random()*120);var pay=Math.round(km*(26+Math.random()*8)*cg.mult*2.5/10)*10;orders.push({from:home,to:to,cg:cg,km:km,pay:pay});}save.orders=orders;saveAll();}
+function renderTrips(){if(!save.orders)genOrders();var tr=save.trucks[save.active];var st=stats(tr);var lv=level(save.xp);var h='<div class="row" style="flex-direction:column;align-items:stretch"><h2 style="font-size:19px">Доступные заказы</h2><p class="mut">Город: '+save.home+' · уровень '+lv+' · машина: '+truckById(tr.id).n+' ('+st.spd+' км/ч)</p></div>';
+ if(!save.orders.length)h+='<div class="row"><p class="mut">Заказов нет — нажми «Другие заказы».</p></div>';
+ save.orders.forEach(function(o,idx){h+='<div class="row"><div style="min-width:150px"><b>'+o.from+'</b><div class="mut">↓ доставить</div><b>'+o.to+'</b></div><div><b>'+o.cg.n+'</b><div><span class="tag'+(o.cg.frag.indexOf('хруп')>=0?' bad':(o.cg.frag.indexOf('опасн')>=0?' bad':' ok'))+'">'+o.cg.frag+'</span></div></div><div class="mut">'+o.km+' км<br>Плечо</div><div><b>'+fmt(o.pay)+' руб.</b><div class="mut">Оплата</div></div><button class="btn" data-go="'+idx+'">Поехали</button></div>';});
+ h+='<div class="row"><button class="btn ghost" id="otherOrders">Другие заказы</button></div>';
+ document.getElementById('t-trips').innerHTML=h;
+ document.getElementById('otherOrders').addEventListener('click',function(){genOrders();renderTrips();toast('Свежие заказы на доске');});
+ document.querySelectorAll('[data-go]').forEach(function(b){b.addEventListener('click',function(){startTrip(save.orders[+b.dataset.go]);});});}
+/* ---------- garage ---------- */
+function renderGarage(){var h='<div class="row"><h2 style="font-size:19px">Гараж <span class="tag ok">'+save.trucks.length+'/'+GMAX+'</span></h2><span class="mut">Касса: <b style="color:var(--ok)">'+fmt(save.money)+' руб.</b></span></div>';
+ save.trucks.forEach(function(t,i){var m=truckById(t.id),st=stats(t);var sel=i===save.active;
+  h+='<div class="row"'+(sel?' style="border-color:var(--acc)"':'')+'><div><b>'+m.n+(sel?' <span class="tag ok">в работе</span>':'')+'</b><div class="mut">Скорость '+st.spd+' км/ч · бак '+st.tank+' л · расход '+st.cons.toFixed(1)+' л/100 км · крепкость '+st.dur+'</div></div>'+
+  '<div class="gaug" style="min-width:130px"><div class="lbl"><span>Топливо</span><span>'+Math.round(t.fuel)+' / '+st.tank+' л</span></div><div class="bar"><i style="width:'+(t.fuel/st.tank*100)+'%;background:#ffb43c"></i></div><div class="lbl" style="margin-top:6px"><span>Состояние</span><span>'+Math.round(t.cond)+'%</span></div><div class="bar"><i style="width:'+t.cond+'%;background:'+(t.cond>40?'#3ecf8e':'#ff5c4d')+'"></i></div></div>'+
+  '<div style="display:flex;gap:8px;flex-wrap:wrap">'+(sel?'':'<button class="btn ghost" data-sel="'+i+'">Сесть за руль</button>')+'<button class="btn ghost" data-fuel="'+i+'">Заправить ('+fmt(Math.ceil((st.tank-t.fuel)*55))+' руб.)</button><button class="btn ghost" data-rep="'+i+'"'+(t.cond>=100?' disabled style="opacity:.45"':'')+'>Ремонт ('+fmt(Math.ceil((100-t.cond)*550))+' руб.)</button><button class="btn ghost" data-sell="'+i+'" style="color:var(--bad);border-color:var(--bad)">Продать ('+fmt(sellPrice(t.id))+' руб.)</button></div></div>';});
+ h+='<h2 style="font-size:19px;margin:18px 0 12px">Каталог тягачей</h2>';
+ TRUCKS.forEach(function(m){var own=save.trucks.some(function(t){return t.id===m.id;});var full=save.trucks.length>=GMAX;h+='<div class="row"><div><b>'+m.n+'</b><div class="mut">'+m.spd+' км/ч · бак '+m.tank+' л · расход '+m.cons+' л/100 км · крепкость '+m.dur+'</div></div><div><b>'+(m.price?fmt(m.price)+' руб.':'твой первый')+'</b></div><button class="btn" data-buy="'+m.id+'"'+((own||save.money<m.price||full)?' disabled style="opacity:.45"':'')+'>'+(own?'Куплен':(full?'Гараж заполнен':'Купить'))+'</button></div>';});
+ document.getElementById('t-garage').innerHTML=h;
+ document.querySelectorAll('[data-sel]').forEach(function(b){b.addEventListener('click',function(){save.active=+b.dataset.sel;saveAll();renderGarage();});});
+ document.querySelectorAll('[data-fuel]').forEach(function(b){b.addEventListener('click',function(){var i=+b.dataset.fuel;var t=save.trucks[i],st=stats(t);var need=st.tank-t.fuel;var cost=Math.ceil(need*55);if(save.money<cost){toast('Не хватает денег на заправку');return;}save.money-=cost;t.fuel=st.tank;saveAll();renderGarage();renderMoney();toast('Бак полон: '+st.tank+' л');});});
+ document.querySelectorAll('[data-rep]').forEach(function(b){b.addEventListener('click',function(){var i=+b.dataset.rep;var t=save.trucks[i];var cost=Math.ceil((100-t.cond)*550);if(save.money<cost){toast('Не хватает денег на ремонт');return;}save.money-=cost;t.cond=100;saveAll();renderGarage();renderMoney();toast('Машина как новая');});});
+ document.querySelectorAll('[data-buy]').forEach(function(b){b.addEventListener('click',function(){var m=truckById(b.dataset.buy);if(save.money<m.price)return;if(save.trucks.length>=GMAX){toast('Гараж заполнен: продай тягач, чтобы купить новый');return;}save.money-=m.price;save.trucks.push({id:m.id,fuel:m.tank,cond:100,tune:{turbo:0,tank:0,eco:0,bump:0,log:0}});save.active=save.trucks.length-1;saveAll();renderGarage();renderMoney();toast('Куплен тягач <b>'+m.n+'</b>');});});
+ document.querySelectorAll('[data-sell]').forEach(function(b){b.addEventListener('click',function(){var i=+b.dataset.sell;if(save.trucks.length<=1){toast('Нельзя продать последний тягач');return;}var t=save.trucks[i],m=truckById(t.id);save.money+=sellPrice(t.id);save.trucks.splice(i,1);if(save.active>=save.trucks.length)save.active=save.trucks.length-1;saveAll();renderGarage();renderMoney();toast('Продан тягач <b>'+m.n+'</b>');});});}
+function sellPrice(id){var m=truckById(id);return m.price?Math.round(m.price*0.45):30000;}
+/* ---------- shop ---------- */
+function renderShop(){var t=save.trucks[save.active];var m=truckById(t.id);var h='<div class="row"><h2 style="font-size:19px">Магазин тюнинга</h2><span class="mut">Ставим на: <b style="color:var(--tx)">'+m.n+'</b> · касса: <b style="color:var(--ok)">'+fmt(save.money)+' руб.</b></span></div>';
+ TUNE.forEach(function(u){var lv=t.tune[u.k]||0;var cost=lv<3?TUNE_PRICE[lv]:0;
+  h+='<div class="row"><div style="min-width:200px"><b>'+u.ic+' '+u.n+'</b><div class="mut">'+u.d+'</div></div><div class="mut">Уровень '+lv+' / 3</div><div><b>'+(lv<3?fmt(cost)+' руб.':'макс.')+'</b></div><button class="btn" data-upg="'+u.k+'"'+(lv>=3?' disabled style="opacity:.45"':'')+'>'+(lv<3?'Улучшить':'Готово')+'</button></div>';});
+ document.getElementById('t-shop').innerHTML=h;
+ document.querySelectorAll('[data-upg]').forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.upg;var lv=t.tune[k]||0;if(lv>=3)return;var cost=TUNE_PRICE[lv];if(save.money<cost){toast('Не хватает денег');return;}save.money-=cost;t.tune[k]=lv+1;saveAll();renderShop();renderMoney();toast('Улучшение поставлено: уровень '+(lv+1));});});}
+/* ---------- company ---------- */
+function maxDrivers(){return Math.min(6,1+level(save.xp));}
+function driverPrice(){return 600000+save.drivers.length*500000;}
+function renderCompany(){var h='<div class="row" style="flex-direction:column;align-items:stretch"><h2 style="font-size:19px">Твоя компания</h2><p class="mut">Наёмные водители привозят деньги каждые 90 секунд, пока открыта игра. Штат растёт вместе с уровнем.</p></div>';
+ if(!save.drivers.length)h+='<div class="row"><p class="mut">Штат пуст. Найми первого водителя — он начнёт привозить заказы пассивно.</p></div>';
+ save.drivers.forEach(function(d,i){h+='<div class="row"><div><b>'+d.name+'</b><div class="mut">Опытность '+Math.round(d.skill*100)+'% · доход '+(10000+level(save.xp)*800)+' руб. за ходку</div></div><button class="btn danger" data-fire="'+i+'">Уволить</button></div>';});
+ var cap=maxDrivers();h+='<div class="row"><div><b>Найм водителя</b><div class="mut">Штат '+save.drivers.length+' из '+cap+' · цена найма '+fmt(driverPrice())+' руб.</div></div><button class="btn" data-hire="1"'+(save.drivers.length>=cap?' disabled style="opacity:.45"':'')+'>Нанять</button></div>';
+ document.getElementById('t-company').innerHTML=h;
+ document.querySelectorAll('[data-hire]').forEach(function(b){b.addEventListener('click',function(){var c=driverPrice();if(save.money<c){toast('Не хватает денег на найм');return;}save.money-=c;var names=['Виктор','Пётр','Семён','Игорь','Дмитрий','Олег','Артём','Николай'];save.drivers.push({name:names[Math.floor(Math.random()*names.length)]+' '+String.fromCharCode(65+Math.floor(Math.random()*26))+'.',skill:0.8+Math.random()*0.4});saveAll();renderCompany();renderMoney();toast('В штате новый водитель');});});
+ document.querySelectorAll('[data-fire]').forEach(function(b){b.addEventListener('click',function(){save.drivers.splice(+b.dataset.fire,1);saveAll();renderCompany();toast('Водитель уволен');});});}
+function companyTick(){if(!login||!save||!document.body.classList.contains('playing'))return;if(!save.drivers.length)return;var lv=level(save.xp);var sum=0;save.drivers.forEach(function(d){sum+=(10000+lv*800)*d.skill;});save.money+=Math.round(sum);saveAll();renderMoney();toast('Водители привезли '+fmt(sum)+' руб.');}
+/* ---------- profile ---------- */
+function renderProfile(){var lv=level(save.xp);var km=Math.round(save.km);var h='<div class="row" style="flex-direction:column;align-items:stretch"><h2 style="font-size:19px">Профиль водителя</h2><p class="mut">'+accs[login].nick+' · логин: '+login+'</p></div>'+
+ '<div class="stat"><div class="card"><h3>Касса</h3><p>'+fmt(save.money)+' руб.</p></div><div class="card"><h3>Уровень</h3><p>'+lv+'</p><div class="bar"><i style="width:'+Math.round((save.xp%400)/4)+'%"></i></div><p class="mut" style="font-size:12px;font-weight:400">до следующего: '+(400-save.xp%400)+' XP</p></div><div class="card"><h3>Рейсы</h3><p>'+save.trips+'</p></div><div class="card"><h3>Пробег</h3><p>'+fmt(km)+' км</p></div></div>'+
+ '<div class="row" style="margin-top:16px"><button class="btn danger" id="resetBtn">Сбросить прогресс аккаунта</button></div>';
+ document.getElementById('t-profile').innerHTML=h;
+ document.getElementById('resetBtn').addEventListener('click',function(){if(!confirm('Точно сбросить прогресс этого аккаунта? Деньги, машины и тюнинг обнулятся.'))return;save=defSave(accs[login].city);saveAll();genOrders();renderTabs();renderMoney();toast('Прогресс сброшен');});}
+function renderTabs(){renderTrips();renderGarage();renderShop();renderCompany();renderProfile();renderMoney();}
+function renderMoney(){document.getElementById('gMoney').textContent=fmt(save.money)+' руб.';document.getElementById('gLvl').textContent=level(save.xp);}
+
+
+/* ---------- driving minigame ---------- */
+var T=null,cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+var LANES=4,KPX=2.3;
+function laneX(l,W,mw){var road=W-mw*2;return mw+road*(l+0.5)/LANES;}
+function startTrip(o){
+ var t=save.trucks[save.active],st=stats(t);
+ if(t.fuel<15){toast('Бак почти пуст — заправься в гараже');switchTab('garage');return;}var needFuel=Math.ceil(o.km*st.cons/250);if(t.fuel<needFuel){toast('На '+o.km+' км нужно около '+needFuel+' л — в баке только '+Math.round(t.fuel)+' л. Заправься или возьми тягач с баком больше');switchTab('garage');return;}
+ T={o:o,st:st,tank:st.tank,fuel:t.fuel,cond:Math.max(5,t.cond),cargo:100,m:truckById(t.id),
+    lane:Math.min(2,LANES-1),x:0,tx:0,spd:0,base:st.spd,hit:0,covered:0,total:o.km,
+    traffic:[],cans:[],pops:[],bonus:0,spawnT:0.6,canT:3,scroll:0,paused:false,over:false,t0:0,last:0,raf:0,xoff:0,bump:0,animT:0};
+ document.getElementById('hCargoL').textContent='Ценность груза ('+o.cg.frag+')';
+ document.getElementById('hPay').textContent=fmt(o.pay*st.pay)+' руб.';
+ document.getElementById('trip').classList.add('show');document.getElementById('trip').setAttribute('aria-hidden','false');
+ document.getElementById('hPause').textContent='Пауза';
+ fitCanvas();T.x=T.tx=laneX(T.lane,cv.width,roadMargin());
+ T.last=performance.now();T.raf=requestAnimationFrame(loop);
+}
+function roadMargin(){return Math.max(26,cv.width*0.14);}
+function fitCanvas(){var w=cv.parentElement.clientWidth,hh=cv.parentElement.clientHeight;cv.width=Math.round(w);cv.height=Math.round(hh);}
+window.addEventListener('resize',function(){if(T&&cv)fitCanvas();});
+function pauseTrip(){if(!T||T.over)return;T.paused=true;document.getElementById('hPause').textContent='Продолжить';}
+function resumeTrip(){if(!T||T.over)return;T.paused=false;T.last=performance.now();document.getElementById('hPause').textContent='Пауза';}
+document.getElementById('hPause').addEventListener('click',function(){T&&T.paused?resumeTrip():pauseTrip();});
+document.getElementById('hAbort').addEventListener('click',function(){
+ if(!T||T.over)return;
+ if(!T.paused)pauseTrip();
+ var pen=Math.max(2000,Math.round(T.o.pay*0.15));
+ document.getElementById('endModal').innerHTML='<h2>⚠ Прервать рейс?</h2><p class="mut" style="margin-bottom:14px">Штраф: <b style="color:var(--bad)">'+fmt(pen)+' руб.</b> — 15% оплаты заказа, минимум 2 000 руб.. Топливо и состояние машины сохранятся.</p><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" style="flex:1;background:var(--bad)" id="abYes">Да, завершить</button><button class="btn ghost" style="flex:1" id="abNo">Отмена</button></div>';
+ document.getElementById('endOv').classList.add('show');
+ document.getElementById('abYes').addEventListener('click',function(){document.getElementById('endOv').classList.remove('show');doAbort(pen);});
+ document.getElementById('abNo').addEventListener('click',function(){document.getElementById('endOv').classList.remove('show');resumeTrip();});
+});
+function doAbort(pen){
+ if(!T||T.over)return;
+ T.over=true;cancelAnimationFrame(T.raf);
+ var t=save.trucks[save.active];
+ t.fuel=Math.max(0,T.fuel);t.cond=Math.max(3,T.cond);
+ save.money-=pen;saveAll();refreshChip();renderGameChip();
+ var em=document.getElementById('endModal');
+ em.innerHTML='<h2>⚠ Рейс прерван</h2><p class="mut" style="margin-bottom:14px">Штраф: <b style="color:var(--bad)">'+fmt(pen)+' руб.</b>. Пройдено '+fmt(Math.round(T.covered))+' из '+fmt(T.total)+' км.</p><button class="btn" style="width:100%" id="endOk">К заказам</button>';
+ document.getElementById('endOv').classList.add('show');
+ document.getElementById('endOk').addEventListener('click',function(){
+  document.getElementById('endOv').classList.remove('show');
+  document.getElementById('trip').classList.remove('show');document.getElementById('trip').setAttribute('aria-hidden','true');
+  T=null;renderTabs();switchTab('trips');renderLB();
+ });
+}
+document.getElementById('cL').addEventListener('click',function(){steer(-1);});
+document.getElementById('cR').addEventListener('click',function(){steer(1);});
+function steer(d){if(!T||T.over||T.paused)return;T.lane=Math.max(0,Math.min(LANES-1,T.lane+d));}
+function loop(now){
+ if(!T)return;
+ var dt=Math.min(0.05,(now-T.last)/1000);T.last=now;
+ if(!T.paused&&!T.over){update(dt);draw();}
+ if(T&&!T.over)T.raf=requestAnimationFrame(loop);
+}
+function update(dt){
+ var st=T.st;
+ /* speed */
+ var cap=T.hit>0?0.55:1;T.hit=Math.max(0,T.hit-dt);
+ T.bump=Math.max(0,(T.bump||0)-dt*95);
+ T.xoff=(T.xoff||0)*Math.max(0,1-dt*3.5);
+ T.animT=(T.animT||0)+dt;
+ var target=T.base*cap;T.spd+=(target-T.spd)*Math.min(1,dt*1.4);
+ if(T.spd<8)T.spd=8;
+ /* progress & fuel */
+ var dkm=T.spd*dt/6;
+ T.covered+=dkm;save.km+=dkm;
+ T.fuel-=st.cons/250*dkm;
+ if(T.fuel<=0){T.fuel=0;endTrip('fuel');return;}
+ /* steer */
+ var mw=roadMargin();T.tx=laneX(T.lane,cv.width,mw);
+ T.x+=(T.tx-T.x)*Math.min(1,dt*9);
+ /* scroll lines */
+ T.scroll=(T.scroll+T.spd*KPX*dt)%36;
+ /* spawn traffic */
+ T.spawnT-=dt;
+ if(T.spawnT<=0){T.spawnT=1.1+Math.random()*1.3;
+  var onc=Math.random()<0.5;var l=onc?(Math.random()<0.5?0:1):(2+(Math.random()<0.5?0:1));
+  var busy=T.traffic.some(function(c){return c.lane===l&&c.y<150;});
+  if(!busy){var sp=onc?92+Math.random()*24:52+Math.random()*26;
+   T.traffic.push({lane:l,y:-90,own:sp,onc:onc,col:onc?['#b06cff','#ff5c4d','#e05fa0'][Math.floor(Math.random()*3)]:['#8fa3bd','#c9a44a','#7d8aa0'][Math.floor(Math.random()*3)]});}}
+ /* spawn cans */
+ T.canT-=dt;
+ if(T.canT<=0){T.canT=8+Math.random()*6;var cl=Math.floor(Math.random()*LANES);
+  if(!T.cans.some(function(c){return c.lane===cl&&c.y<90;}))T.cans.push({lane:cl,y:-40,ph:Math.random()*6.28});}
+ /* move traffic */
+ var W=cv.width;
+ T.traffic.forEach(function(c){
+  c.slowT=Math.max(0,(c.slowT||0)-dt);
+  var rel=c.onc?(T.spd+c.own):(T.spd-c.own);if(rel<12)rel=12;
+  if(c.slowT>0)rel*=0.3;
+  c.y+=rel*KPX*dt;
+ });
+ /* машины одной полосы держат дистанцию — не наезжают друг на друга */
+ for(var l=0;l<LANES;l++){
+  var arr=T.traffic.filter(function(c){return c.lane===l;}).sort(function(a,b){return b.y-a.y;});
+  for(var i=1;i<arr.length;i++){var gap=arr[i-1].y-84;
+   if(arr[i].y>gap){arr[i].y=gap;arr[i].slowT=0.5;}}
+ }
+ /* столкновение с игроком: урон один раз, дальше — отскок */
+ var P={x:T.x+(T.xoff||0),y:cv.height*0.78-(T.bump||0)};
+ T.traffic.forEach(function(c){
+  var cx=laneX(c.lane,W,mw),cw=36,ch=62;
+  if(Math.abs(P.x-cx)<27&&P.y-44<c.y+ch/2&&P.y+44>c.y-ch/2&&c.y<P.y+40){
+   if(!c.hitDone){c.hitDone=true;
+    var dmg=12*(1-st.dur*0.02);
+    T.cond=Math.max(0,T.cond-dmg);T.cargo=Math.max(0,T.cargo-8);T.hit=0.9;
+    T.bump=Math.min(66,(T.bump||0)+46);
+    T.xoff=(T.xoff||0)+(P.x<=cx?-26:26);T.xoff=Math.max(-26,Math.min(26,T.xoff));
+    T.spd=Math.max(10,T.spd*0.5);
+   }else{T.bump=Math.max(T.bump||0,46);}
+  }});
+ T.traffic=T.traffic.filter(function(c){return c.y<cv.height+120;});
+ /* move & pick cans */
+ T.cans.forEach(function(c){c.y+=T.spd*KPX*dt;
+  if(Math.abs(P.x-laneX(c.lane,W,mw))<28&&Math.abs(P.y-c.y)<46&&c.fresh!==false){c.taken=true;T.bonus=(T.bonus||0)+250;save.money+=250;save.xp+=5;T.pops.push({x:laneX(c.lane,W,mw),y:c.y,t:0});saveAll();refreshChip();}});
+ T.cans=T.cans.filter(function(c){return !c.taken&&c.y<cv.height+60;});
+ /* hud */
+ document.getElementById('hSpd').textContent=Math.round(T.spd);
+ document.getElementById('hFuelT').textContent=Math.round(T.fuel)+' / '+T.tank+' л';
+ document.getElementById('hFuel').style.width=(T.fuel/T.tank*100)+'%';
+ document.getElementById('hCondT').textContent=Math.round(T.cond)+'%';
+ document.getElementById('hCond').style.width=T.cond+'%';
+ document.getElementById('hCargoT').textContent=Math.round(T.cargo)+'%';
+ document.getElementById('hCargo').style.width=T.cargo+'%';
+ document.getElementById('hBonT').textContent=fmt(T.bonus||0)+' руб.';
+ document.getElementById('hBon').style.width=Math.min(100,(T.bonus||0)/20000*100)+'%';
+ var rem=Math.max(0,Math.round(T.total-T.covered));
+ document.getElementById('hRem').textContent='Осталось '+fmt(rem)+' км · '+T.o.to;
+ document.getElementById('hProg').style.width=Math.min(100,T.covered/T.total*100)+'%';
+ document.getElementById('hProgT').textContent=T.o.from+' \u2192 '+T.o.to+' · пройдено '+fmt(Math.round(T.covered))+' из '+fmt(T.total)+' км';
+ if(T.covered>=T.total)endTrip('ok');
+ if(T.cond<=0)endTrip('crash');
+}
+function rr(x,y,w,h,r,col){ctx.fillStyle=col;ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);ctx.fill();}
+function drawCase(x,y,t){
+ var pulse=0.5+0.5*Math.sin(t*4);
+ ctx.save();
+ /* световое облако вокруг кейса */
+ ctx.shadowColor='rgba(62,207,142,'+(0.45+0.4*pulse)+')';ctx.shadowBlur=12+12*pulse;
+ var g=ctx.createLinearGradient(x,y-14,x,y+14);
+ g.addColorStop(0,'#54e6a0');g.addColorStop(0.55,'#2fbf78');g.addColorStop(1,'#137a4a');
+ ctx.fillStyle=g;
+ ctx.beginPath();ctx.roundRect?ctx.roundRect(x-15,y-13,30,26,7):ctx.rect(x-15,y-13,30,26);ctx.fill();
+ ctx.shadowBlur=0;
+ /* светлая окантовка */
+ ctx.strokeStyle='rgba(214,255,234,0.85)';ctx.lineWidth=1.5;
+ ctx.beginPath();ctx.roundRect?ctx.roundRect(x-15,y-13,30,26,7):ctx.rect(x-15,y-13,30,26);ctx.stroke();
+ /* крышка кейса */
+ ctx.strokeStyle='rgba(9,45,28,0.5)';ctx.lineWidth=2;
+ ctx.beginPath();ctx.moveTo(x-15,y-4);ctx.lineTo(x+15,y-4);ctx.stroke();
+ /* золотая монета со знаком рубля */
+ ctx.fillStyle='#ffd75e';ctx.beginPath();ctx.arc(x,y+4.5,6.5,0,7);ctx.fill();
+ ctx.strokeStyle='#c8901c';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y+4.5,6.5,0,7);ctx.stroke();
+ ctx.fillStyle='#8a5a08';ctx.font='bold 9px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('P',x,y+5);
+ ctx.strokeStyle='#8a5a08';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x-4,y+4);ctx.lineTo(x+4,y+4);ctx.stroke();
+ /* искры по орбите */
+ for(var i=0;i<3;i++){var a=t*1.7+i*2.1;var sx=x+Math.cos(a)*19,sy=y+Math.sin(a*1.3)*15;
+  var al=0.25+0.25*Math.sin(a*2.3);
+  if(al>0){ctx.fillStyle='rgba(255,255,255,'+al.toFixed(2)+')';ctx.fillRect(sx-1,sy-1,2,2);}}
+ ctx.restore();
+}
+
+/* ---------- объёмные модели техники ---------- */
+function shade(h,f){var n=parseInt(h.slice(1),16),r=(n>>16)&255,g=(n>>8)&255,b=n&255;
+ if(f<0){r*=1+f;g*=1+f;b*=1+f;}else{r+=(255-r)*f;g+=(255-g)*f;b+=(255-b)*f;}
+ return 'rgb('+Math.round(r)+','+Math.round(g)+','+Math.round(b)+')';}
+function bodyGrad(x,w,col){var g=ctx.createLinearGradient(x-w/2,0,x+w/2,0);
+ g.addColorStop(0,shade(col,-0.5));g.addColorStop(0.22,col);g.addColorStop(0.5,shade(col,0.22));
+ g.addColorStop(0.78,col);g.addColorStop(1,shade(col,-0.5));return g;}
+function rr2(x,y,w,h,r,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);ctx.fill();}
+function glowDot(x,y,rad,col,blur){ctx.save();ctx.shadowColor=col;ctx.shadowBlur=blur;ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,rad,0,7);ctx.fill();ctx.restore();}
+function wheel(x,y,w,h){ctx.fillStyle='#0c0f13';ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,2):ctx.rect(x,y,w,h);ctx.fill();ctx.fillStyle='rgba(120,130,150,0.55)';ctx.fillRect(x+w*0.25,y+h*0.22,w*0.5,h*0.22);}
+/* легковушка в трафике: вид сверху с объёмной заливкой */
+function drawCar(x,y,col,front,brk){
+ ctx.fillStyle='rgba(0,0,0,0.35)';ctx.beginPath();ctx.ellipse(x+2,y+4,19,31,0,0,7);ctx.fill();
+ wheel(x-21,y-20,6,13);wheel(x+15,y-20,6,13);wheel(x-21,y+7,6,13);wheel(x+15,y+7,6,13);
+ rr2(x-18,y-31,36,62,9,bodyGrad(x,36,col));
+ var hy=front?y-29:y+22,ty=front?y+22:y-29;
+ rr2(x-14,hy,28,7,4,shade(col,0.18));
+ rr2(x-14,ty,28,7,4,shade(col,-0.12));
+ var wy=front?y-20:y+11;
+ ctx.fillStyle='#1a2532';ctx.beginPath();
+ if(front){ctx.moveTo(x-13,wy);ctx.lineTo(x+13,wy);ctx.lineTo(x+10,wy+9);ctx.lineTo(-10+x,wy+9);}
+ else{ctx.moveTo(x-13,wy+9);ctx.lineTo(x+13,wy+9);ctx.lineTo(x+10,wy);ctx.lineTo(x-10,wy);}
+ ctx.closePath();ctx.fill();
+ ctx.strokeStyle='rgba(210,230,255,0.4)';ctx.lineWidth=1.5;ctx.beginPath();
+ if(front){ctx.moveTo(x-7,wy+1.5);ctx.lineTo(x-1,wy+7.5);}else{ctx.moveTo(x+7,wy+1.5);ctx.lineTo(x+1,wy+7.5);}
+ ctx.stroke();
+ var ry=front?y+12:y-19;
+ rr2(x-10,ry,20,7,3,'#1a2532');
+ rr2(x-11,y-10,22,20,4,shade(col,0.06));
+ ctx.fillStyle='rgba(20,30,42,0.9)';ctx.fillRect(x-15,y-9,3,18);ctx.fillRect(x+12,y-9,3,18);
+ if(!front){ /* свет фар встречных машин */
+  ctx.fillStyle='rgba(255,240,190,0.12)';ctx.beginPath();
+  ctx.moveTo(x-14,y+30);ctx.lineTo(x-30,y+92);ctx.lineTo(x-2,y+92);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(x+14,y+30);ctx.lineTo(x+30,y+92);ctx.lineTo(x+2,y+92);ctx.closePath();ctx.fill();
+ }
+ glowDot(x-11,front?y-28:y+28,2.6,'#ffedbe',front?6:12);
+ glowDot(x+11,front?y-28:y+28,2.6,'#ffedbe',front?6:12);
+ var rearY=front?y+28:y-28;
+ glowDot(x-11,rearY,2.4,brk?'#ff6a55':'rgba(255,70,50,0.8)',brk?14:6);
+ glowDot(x+11,rearY,2.4,brk?'#ff6a55':'rgba(255,70,50,0.8)',brk?14:6);
+ rr2(x-5,front?y+26:y-30,10,4,1,'#c9ced6');
+}
+/* фура игрока: у каждой модели свой облик — крыша, решётка, зеркала и ливрея */
+function drawTruck(x,y,mdl,tilt){
+ var L=mdl.L||{},col=mdl.col||'#ff7a1a',us=mdl.d==='us';
+ var cw=L.cw||34,hw=cw/2,roof=L.roof||'spoiler',stripe=L.stripe||col,lv=L.lv||'stripe';
+ ctx.save();ctx.translate(x,y);ctx.rotate(tilt||0);
+ /* свет фар на дорогу */
+ ctx.fillStyle='rgba(255,235,180,0.08)';
+ ctx.beginPath();ctx.moveTo(-hw+6,-46);ctx.lineTo(-34,-118);ctx.lineTo(-4,-118);ctx.closePath();ctx.fill();
+ ctx.beginPath();ctx.moveTo(hw-6,-46);ctx.lineTo(34,-118);ctx.lineTo(4,-118);ctx.closePath();ctx.fill();
+ /* тень */
+ ctx.fillStyle='rgba(0,0,0,0.4)';ctx.beginPath();ctx.ellipse(3,5,hw+9,52,0,0,7);ctx.fill();
+ var i;
+ wheel(-hw-4,-24,6,11);wheel(hw-2,-24,6,11);
+ (us?[14,30,44]:[16,28,40]).forEach(function(ay){wheel(-hw-7,ay-5,7,10);wheel(hw,ay-5,7,10);});
+ /* корпус кабины */
+ rr2(-hw,-46,cw,40,us?3:8,bodyGrad(0,cw,col));
+ if(us){
+  /* Kenworth W900: длинный капот, хром-решётка и выхлопные трубы */
+  rr2(-13,-46,26,15,3,shade(col,-0.08));
+  rr2(-11.5,-44.5,23,12,2,'#cdd3da');
+  ctx.fillStyle='#7d858f';
+  for(i=0;i<8;i++)ctx.fillRect(-10.5+i*2.7,-43.5,1.4,10);
+  rr2(-11,-31,22,24,3,shade(col,0.06));
+  rr2(-10,-29,20,7,2,'#16202c');
+  for(i=0;i<5;i++)glowDot(-8+i*4,-45,1.4,'#ffb44a',4);
+  rr2(-hw-1,-46,4,34,2,'#b9bfc7');ctx.fillStyle='rgba(255,255,255,0.35)';ctx.fillRect(-hw,-45,1.5,30);
+  rr2(hw-3,-46,4,34,2,'#b9bfc7');ctx.fillStyle='rgba(255,255,255,0.35)';ctx.fillRect(hw-2,-45,1.5,30);
+  rr2(-13,-48.5,26,3,1,'#cfd5dc');
+ } else {
+  /* фары: три стиля */
+  if(L.head==='strip'){
+   ctx.fillStyle='rgba(255,240,205,0.9)';ctx.fillRect(-hw+4,-45.4,cw-8,1.4);
+  }else if(L.head==='ang'){
+   ctx.fillStyle='rgba(255,235,190,0.92)';
+   ctx.beginPath();ctx.moveTo(-hw+3,-46);ctx.lineTo(-hw+11,-46);ctx.lineTo(-hw+9,-43.6);ctx.lineTo(-hw+3,-44.4);ctx.closePath();ctx.fill();
+   ctx.beginPath();ctx.moveTo(hw-3,-46);ctx.lineTo(hw-11,-46);ctx.lineTo(hw-9,-43.6);ctx.lineTo(hw-3,-44.4);ctx.closePath();ctx.fill();
+  }
+  /* решётка: планки, сетка или хромовые штырьки */
+  if(L.grille==='bars'){
+   rr2(-hw+3,-46,cw-6,3.4,1,'#cfd5dc');
+   ctx.fillStyle='#565e68';ctx.fillRect(-hw+3,-45.2,cw-6,0.7);ctx.fillRect(-hw+3,-44,cw-6,0.7);
+  }else if(L.grille==='mesh'){
+   rr2(-hw+3,-46,cw-6,3.4,1,'#1c2129');
+   ctx.fillStyle='#3d4754';
+   for(i=0;i<8;i++)ctx.fillRect(-hw+4+i*(cw-8)/7,-45.6,1.1,2.8);
+  }else if(L.grille==='pins'){
+   rr2(-hw+3,-46,cw-6,3.4,1,'#262b33');
+   for(i=0;i<6;i++)glowDot(-hw+5+i*(cw-10)/5,-44.3,1.1,'#dfe4ea',3);
+  }
+  /* лобовое стекло: высота зависит от типа крыши */
+  var wtop=roof==='high'?-44:roof==='sleeper'?-40:-38;
+  ctx.fillStyle='#16202c';ctx.beginPath();
+  if(roof==='high'){
+   ctx.moveTo(-hw+4,-46);ctx.quadraticCurveTo(0,-45.4,hw-4,-46);
+   ctx.lineTo(hw-6,wtop+8);ctx.quadraticCurveTo(0,wtop+6.5,-hw+6,wtop+8);ctx.closePath();
+  }else{
+   ctx.moveTo(-hw+4,-46);ctx.lineTo(hw-4,-46);
+   ctx.lineTo(hw-6,wtop+9);ctx.lineTo(-hw+6,wtop+9);ctx.closePath();
+  }
+  ctx.fill();
+  ctx.strokeStyle='rgba(210,230,255,0.4)';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(-hw+8,-46+1.5);ctx.lineTo(-hw+2,wtop+8);ctx.stroke();
+  /* солнцезащитный козырёк */
+  if(L.vis)rr2(-hw+1,-48.6,cw-2,3,1,'rgba(20,26,34,0.92)');
+  /* крыша по типу */
+  if(roof==='spoiler'){
+   ctx.fillStyle=shade(col,0.18);
+   ctx.beginPath();ctx.moveTo(-10,-29);ctx.lineTo(10,-29);ctx.lineTo(hw+1,-8);ctx.lineTo(-hw-1,-8);ctx.closePath();ctx.fill();
+   ctx.strokeStyle='rgba(255,255,255,0.25)';ctx.lineWidth=1;
+   ctx.beginPath();ctx.moveTo(0,-29);ctx.lineTo(0,-8);ctx.stroke();
+  }else if(roof==='flat'){
+   ctx.fillStyle=shade(col,0.05);ctx.fillRect(-hw+3,-31,cw-6,25);
+   rr2(-7,-25,14,9,2,'#22262e');
+   ctx.fillStyle='rgba(255,255,255,0.2)';ctx.fillRect(-6.5,-24.5,13,1.5);
+   glowDot(-hw+4,-44,1.6,'#ffb44a',4);glowDot(hw-4,-44,1.6,'#ffb44a',4);
+  }else if(roof==='high'){
+   ctx.fillStyle=shade(col,0.12);ctx.fillRect(-hw+3,-33,cw-6,27);
+   var rg=ctx.createLinearGradient(0,-33,0,-6);
+   rg.addColorStop(0,'rgba(255,255,255,0.3)');rg.addColorStop(1,'rgba(255,255,255,0)');
+   ctx.fillStyle=rg;ctx.fillRect(-hw+3,-33,cw-6,27);
+   rr2(-8,-27,16,8,3,'#1c2129');
+   ctx.fillStyle=shade(col,-0.12);ctx.fillRect(-hw+3,-33,2.2,27);ctx.fillRect(hw-5.2,-33,2.2,27);
+   if(L.star)glowDot(0,-20,2.6,'#e9eef5',8);
+  }else if(roof==='sleeper'){
+   rr2(-hw+3,-31,cw-6,25,4,shade(col,0.12));
+   rr2(-hw+4,-29,cw-8,3,2,shade(col,0.3));
+   rr2(-9,-25,7,7,1,'#1c2129');rr2(2,-25,7,7,1,'#1c2129');
+   ctx.fillStyle=shade(col,-0.15);ctx.fillRect(-hw+3,-31,2.4,25);ctx.fillRect(hw-5.4,-31,2.4,25);
+  }
+  /* зеркала: тяги или видеокамеры */
+  if(L.mir==='cam'){
+   ctx.fillStyle='#3a4048';
+   ctx.fillRect(-hw-3.5,-40,2,7);ctx.fillRect(hw+1.5,-40,2,7);
+   ctx.fillStyle='#0d1117';
+   ctx.fillRect(-hw-4.5,-40.5,2.6,3);ctx.fillRect(hw+1.9,-40.5,2.6,3);
+  }else{
+   ctx.fillStyle='#22262e';ctx.fillRect(-hw-4,-39,4,7);ctx.fillRect(hw,-39,4,7);
+   ctx.fillStyle='#39424e';ctx.fillRect(-hw-4,-38,4,2);ctx.fillRect(hw,-38,4,2);
+  }
+  /* выхлопная труба сбоку (Scania) */
+  if(L.exh==='side'){
+   rr2(hw-1.6,-36,2.6,26,1,'#b9bfc7');
+   ctx.fillStyle='rgba(255,255,255,0.35)';ctx.fillRect(hw-1.2,-35,0.9,22);
+  }
+  /* кенгурятник (MAN) */
+  if(L.bull){
+   rr2(-hw+5,-50.5,2.6,5,1,'#cfd5dc');rr2(hw-7.6,-50.5,2.6,5,1,'#cfd5dc');
+   rr2(-hw+4,-49.6,cw-8,2.2,1,'#dfe4ea');
+  }
+ }
+ /* фары: тёплые точки */
+ glowDot(-hw+7,-45,us?3.2:2.6,'#ffe9a8',10);glowDot(hw-7,-45,us?3.2:2.6,'#ffe9a8',10);
+ ctx.fillStyle='#2a2d33';ctx.fillRect(-14,-7,28,3);
+ /* корпус фуры */
+ var tg=ctx.createLinearGradient(-20,0,20,0);
+ tg.addColorStop(0,'#8d97a5');tg.addColorStop(0.2,'#e8ecf4');tg.addColorStop(0.5,'#f6f8fc');tg.addColorStop(0.8,'#dfe4ee');tg.addColorStop(1,'#87919f');
+ rr2(-20,-4,40,52,5,tg);
+ /* ливрея в цвет бренда */
+ if(lv==='top'){
+  ctx.fillStyle=shade(stripe,-0.05);ctx.fillRect(-20,-4,40,9);
+  ctx.fillStyle=stripe;ctx.fillRect(-20,5,40,3);
+ }else if(lv==='double'){
+  ctx.fillStyle=stripe;ctx.fillRect(-20,8,40,3.2);ctx.fillRect(-20,14,40,3.2);
+ }else{
+  ctx.fillStyle=stripe;ctx.fillRect(-20,9,40,6);
+ }
+ ctx.strokeStyle='rgba(130,140,155,0.4)';ctx.lineWidth=1;
+ [-1,4.5,16,23.5,31].forEach(function(ay){ctx.beginPath();ctx.moveTo(-19,ay);ctx.lineTo(19,ay);ctx.stroke();});
+ /* задние двери и бампер */
+ ctx.strokeStyle='rgba(120,130,148,0.55)';ctx.lineWidth=1.2;
+ ctx.strokeRect(-16.5,29,15,16);ctx.strokeRect(1.5,29,15,16);
+ ctx.beginPath();ctx.moveTo(0,28);ctx.lineTo(0,46);ctx.stroke();
+ rr2(-19,46,38,4,2,'#3a3f47');
+ glowDot(-14,48,2.6,'rgba(255,66,48,0.95)',9);glowDot(14,48,2.6,'rgba(255,66,48,0.95)',9);
+ ctx.fillStyle='#15181d';ctx.fillRect(-18,49,9,4);ctx.fillRect(9,49,9,4);
+ ctx.restore();
+}
+function draw(){
+ var W=cv.width,Hh=cv.height,mw=roadMargin();
+ /* grass */
+ ctx.fillStyle='#141a12';ctx.fillRect(0,0,W,Hh);
+ for(var i=0;i<7;i++){var bx=(i*97+T.scroll*0.2)%W;ctx.fillStyle='#1b2417';ctx.beginPath();ctx.arc(bx,(i*173)%Hh,26,0,7);ctx.fill();}
+ /* road */
+ ctx.fillStyle='#2a2d33';ctx.fillRect(mw,0,W-mw*2,Hh);
+ ctx.fillStyle='#3a3e45';ctx.fillRect(mw,0,4,Hh);ctx.fillRect(W-mw-4,0,4,Hh);
+ /* lanes dashed */
+ ctx.fillStyle='#dfe4ea';
+ for(var l=1;l<LANES;l++){var lx=mw+(W-mw*2)*l/LANES;for(var y=-36+T.scroll;y<Hh;y+=36)ctx.fillRect(lx-2,y,4,20);}
+ /* cans */
+ T.cans.forEach(function(c){var x=laneX(c.lane,W,mw),y=c.y+Math.sin(T.animT*2.8+c.ph)*4;
+  drawCase(x,y,T.animT+c.ph);});
+ T.pops.forEach(function(p){p.t+=0.016;var a=Math.max(0,1-p.t/1.1);ctx.globalAlpha=a;ctx.save();ctx.shadowColor='rgba(62,207,142,0.9)';ctx.shadowBlur=10;ctx.fillStyle='#3ecf8e';ctx.font='bold 16px Arial, sans-serif';ctx.textAlign='center';ctx.fillText('+250\u00a0руб.',p.x,p.y-14-p.t*34);ctx.restore();ctx.globalAlpha=1;});
+ T.pops=T.pops.filter(function(p){return p.t<1.1;});
+ /* traffic */
+ T.traffic.forEach(function(c){var x=laneX(c.lane,W,mw);drawCar(x,c.y,c.col,!c.onc,c.slowT>0);});
+ /* player truck: объёмная модель (со смещением от удара) */
+ var px=T.x+(T.xoff||0),py=Hh*0.78-(T.bump||0);
+ var mdl=T.m||TRUCKS[0];
+ drawTruck(px,py,mdl,(T.xoff||0)*0.012);
+ if(T.hit>0){ctx.fillStyle='rgba(255,60,40,'+(T.hit*0.25)+')';ctx.fillRect(0,0,W,Hh);}
+ /* low fuel warn */
+ if(T.fuel<15){ctx.fillStyle='rgba(255,180,60,0.15)';ctx.fillRect(0,0,W,Hh);}
+}
+function endTrip(why){
+ T.over=true;cancelAnimationFrame(T.raf);
+ var t=save.trucks[save.active],st=stats(t);
+ var pay=0,xp=0,msg='',cls='';
+ var remFuel=Math.max(0,T.fuel),remCond=Math.max(3,T.cond);
+ if(why==='ok'){pay=Math.round(T.o.pay*T.cargo/100*st.pay);xp=Math.round(T.o.km/8);msg='Рейс завершён!';cls='ok';
+  save.money+=pay;save.xp+=xp;save.trips++;t.fuel=remFuel;t.cond=remCond;
+  save.orders=save.orders.filter(function(x){return x!==T.o;});
+ }else if(why==='fuel'){msg='Топливо закончилось — рейс провален';cls='bad';xp=Math.round(T.covered/40)+Math.round((T.bonus||0)/200);save.xp+=xp;t.fuel=0;t.cond=Math.max(5,t.cond-4);}
+ else{msg='Машина разбита — рейс провален';cls='bad';xp=Math.round(T.covered/40)+Math.round((T.bonus||0)/200);save.xp+=xp;t.fuel=remFuel;t.cond=3;}
+ saveAll();
+ var em=document.getElementById('endModal');
+ em.innerHTML='<h2>'+(why==='ok'?'🚚 '+msg:'⚠ '+msg)+'</h2>'+
+ (why==='ok'?'<div class="stat" style="margin-bottom:14px"><div class="card"><h3>Оплата</h3><p style="color:var(--ok)">'+fmt(pay)+' руб.</p></div><div class="card"><h3>Опыт</h3><p>+'+xp+' XP</p></div><div class="card"><h3>Груз</h3><p>'+Math.round(T.cargo)+'%</p></div><div class="card"><h3>Бонусы</h3><p style="color:var(--ok)">+'+fmt(T.bonus||0)+' руб.</p></div><div class="card"><h3>Пробег</h3><p>'+fmt(T.o.km)+' км</p></div></div><p class="mut">Уровень '+level(save.xp)+' · до следующего '+(400-save.xp%400)+' XP</p>'
+ :'<p class="mut" style="margin-bottom:14px">Пройдено '+fmt(Math.round(T.covered))+' из '+fmt(T.total)+' км. Опыт: +'+xp+' XP.</p>')+
+ '<button class="btn" style="width:100%" id="endOk">'+(why==='ok'?'Забрать груз':'В гараж')+'</button>';
+ document.getElementById('endOv').classList.add('show');
+ document.getElementById('endOk').addEventListener('click',function(){
+  document.getElementById('endOv').classList.remove('show');
+  document.getElementById('trip').classList.remove('show');document.getElementById('trip').setAttribute('aria-hidden','true');
+  T=null;renderTabs();switchTab('trips');renderLB();
+  if(why==='ok')toast('Рейс завершён: +'+fmt(pay)+' руб.');});
+}
+/* ---------- init ---------- */
+function boot(){
+ if(cloudReady()){
+  fbAuth.onAuthStateChanged(function(user){if(user)restoreCloud(user);});
+  subscribeLB();
+ }
+ refreshChip();renderLB();
+ if(login){loadSave();if(save){renderGameChip();}}
+}
+boot();
+
+</script>
+</body></html>
